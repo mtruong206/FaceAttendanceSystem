@@ -34,7 +34,7 @@ Dự án được xây dựng nhằm:
 
 Hệ thống gồm 3 nhóm người dùng chính:
 
-### 👨‍🎓 Sinh viên
+###  Sinh viên
 
 Sinh viên sử dụng hệ thống để:
 
@@ -45,7 +45,7 @@ Sinh viên sử dụng hệ thống để:
 * Xem trạng thái điểm danh.
 * Xem lịch sử điểm danh.
 
-### 👨‍🏫 Giảng viên
+### Giảng viên
 
 Giảng viên sử dụng hệ thống để:
 
@@ -58,7 +58,7 @@ Giảng viên sử dụng hệ thống để:
 * Xem thống kê điểm danh.
 * Chỉnh sửa kết quả điểm danh khi cần thiết.
 
-### 👨‍💻 Quản trị viên
+###  Quản trị viên
 
 Quản trị viên có quyền:
 
@@ -232,13 +232,13 @@ Các mốc thời gian trên có thể được thay đổi tùy theo quy địn
 
 | Điều kiện                        | Trạng thái             |
 | -------------------------------- | ---------------------- |
-| Điểm danh đúng thời gian         | ✅ Có mặt               |
-| Điểm danh sau thời gian đúng giờ | ⚠️ Đi muộn             |
-| Không thực hiện điểm danh        | ❌ Chưa điểm danh       |
-| Không nhận diện được khuôn mặt   | ❌ Điểm danh thất bại   |
-| Khuôn mặt không khớp             | ❌ Điểm danh thất bại   |
-| Không thuộc lớp                  | ❌ Không được điểm danh |
-| Đã điểm danh trước đó            | ℹ️ Đã điểm danh        |
+| Điểm danh đúng thời gian         |   Có mặt               |
+| Điểm danh sau thời gian đúng giờ |    Đi muộn             |
+| Không thực hiện điểm danh        |   Chưa điểm danh       |
+| Không nhận diện được khuôn mặt   |   Điểm danh thất bại   |
+| Khuôn mặt không khớp             |   Điểm danh thất bại   |
+| Không thuộc lớp                  |   Không được điểm danh |
+| Đã điểm danh trước đó            |    Đã điểm danh        |
 
 
 ## 5.4. Không điểm danh trùng
