@@ -171,12 +171,18 @@ fun AdminClassesScreen(
                     onBack = {
                         page = ClassPage.LIST
                         reload()
+                    },
+                    onUpdated = { text ->
+                        notice = text
+                        page = ClassPage.LIST
+                        reload()
                     }
                 )
             }
         }
     }
 }
+
 
 @Composable
 private fun ClassListPage(
@@ -191,19 +197,17 @@ private fun ClassListPage(
     onRetry: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var showInactive by remember { mutableStateOf(true) }
 
-    val filtered = remember(classes, query) {
-        val key = query.trim().lowercase()
-
-        if (key.isEmpty()) {
-            classes
-        } else {
-            classes.filter {
-                it.classId.lowercase().contains(key) ||
-                        it.className.lowercase().contains(key) ||
-                        it.courseName.lowercase().contains(key) ||
-                        it.lecturerName.lowercase().contains(key)
-            }
+    val filteredClasses = remember(classes, query, showInactive) {
+        val keyword = query.trim().lowercase()
+        classes.filter { item ->
+            (showInactive || item.isActive) &&
+                    (keyword.isBlank() ||
+                            item.classId.lowercase().contains(keyword) ||
+                            item.className.lowercase().contains(keyword) ||
+                            item.courseName.lowercase().contains(keyword) ||
+                            item.lecturerName.lowercase().contains(keyword))
         }
     }
 
@@ -214,7 +218,208 @@ private fun ClassListPage(
     ) {
         ScreenHeader(
             title = "Quản lý lớp học",
-            subtitle = "${classes.size} lớp học",
+            subtitle = "Danh sách và thông tin các lớp",
+            onBack = onBack
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PrimaryButton(
+                text = "➕ Tạo lớp học",
+                onClick = onCreate
+            )
+
+            AppSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "Tìm mã lớp, tên lớp, môn học..."
+            )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = showInactive,
+                    onCheckedChange = { showInactive = it }
+                )
+                Text(
+                    text = "Hiển thị cả lớp đã ngừng hoạt động",
+                    color = AppColors.TextSecondary,
+                    fontSize = 13.sp
+                )
+            }
+
+            if (notice != null) {
+                MessageBox(
+                    text = notice,
+                    color = AppColors.Success,
+                    background = AppColors.SuccessContainer,
+                    actionLabel = "Đóng",
+                    onAction = onDismissNotice
+                )
+            }
+
+            if (error != null) {
+                MessageBox(
+                    text = error,
+                    color = AppColors.Danger,
+                    background = AppColors.DangerContainer,
+                    actionLabel = "Thử lại",
+                    onAction = onRetry
+                )
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 4.dp,
+                bottom = 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (loading) {
+                item {
+                    Text(
+                        text = "⏳ Đang tải danh sách lớp học...",
+                        color = AppColors.TextSecondary,
+                        fontSize = 14.sp
+                    )
+                }
+            } else if (filteredClasses.isEmpty()) {
+                item {
+                    Text(
+                        text = if (classes.isEmpty()) {
+                            "Chưa có lớp học nào."
+                        } else {
+                            "Không tìm thấy lớp học phù hợp."
+                        },
+                        color = AppColors.TextSecondary,
+                        fontSize = 14.sp
+                    )
+                }
+            } else {
+                items(
+                    items = filteredClasses,
+                    key = { classItem -> classItem.classId }
+                ) { classItem ->
+                    ClassCard(
+                        item = classItem,
+                        onOpen = onOpen
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassDetailPage(
+    token: String,
+    item: AdminClassItem,
+    options: ClassOptions?,
+    onBack: () -> Unit,
+    onUpdated: (String) -> Unit
+) {
+    var students by remember { mutableStateOf<List<LecturerStudentItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var messageIsError by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var working by remember { mutableStateOf(false) }
+    var removeTarget by remember { mutableStateOf<LecturerStudentItem?>(null) }
+    var editing by remember { mutableStateOf(false) }
+
+    fun load() {
+        loading = true
+
+        ApiClient.getAdminClassStudents(token, item.classId) { success, text, list ->
+            loading = false
+
+            if (success) {
+                students = list
+            } else {
+                message = text
+                messageIsError = true
+            }
+        }
+    }
+
+    LaunchedEffect(item.classId) {
+        load()
+    }
+
+    val enrolled = students.map { it.studentUid }.toSet()
+    val candidates = options?.students.orEmpty().filter { it.uid !in enrolled }
+
+    val target = removeTarget
+
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { removeTarget = null },
+            title = { Text("Gỡ sinh viên khỏi lớp?") },
+            text = {
+                Text(
+                    "Gỡ ${target.fullName.ifBlank { target.studentUid }} khỏi lớp ${item.classId}? " +
+                            "Lịch sử điểm danh cũ vẫn được giữ lại."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        removeTarget = null
+
+                        ApiClient.removeEnrollment(
+                            token,
+                            item.classId,
+                            target.studentUid
+                        ) { success, text ->
+                            message = text
+                            messageIsError = !success
+
+                            if (success) {
+                                load()
+                            }
+                        }
+                    }
+                ) {
+                    Text("Gỡ", color = AppColors.Danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeTarget = null }) {
+                    Text("Huỷ")
+                }
+            }
+        )
+    }
+
+    if (editing && options != null) {
+        EditClassDialog(
+            token = token,
+            item = item,
+            options = options,
+            onDismiss = { editing = false },
+            onSaved = { text ->
+                editing = false
+                onUpdated(text)
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.Background)
+    ) {
+        ScreenHeader(
+            title = item.className.ifBlank { item.classId },
+            subtitle = item.classId,
             onBack = onBack
         )
 
@@ -224,66 +429,165 @@ private fun ClassListPage(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
+                AppCard {
+                    InfoRow("📘 Môn học", item.courseName.ifBlank { item.courseId })
+                    InfoRow("👨‍🏫 Giảng viên", item.lecturerName.ifBlank { item.lecturerId })
+                    InfoRow("🗓️ Học kỳ", item.semester)
+                    InfoRow("📅 Số buổi học", "${item.sessionCount}")
+                    InfoRow("📌 Trạng thái", if (item.isActive) "Đang hoạt động" else "Đã tắt")
+                }
+            }
+
+            item {
                 PrimaryButton(
-                    text = "➕ Tạo lớp mới",
-                    onClick = onCreate
+                    text = "✏️ Sửa thông tin lớp",
+                    onClick = { editing = true }
                 )
             }
 
-            if (notice != null) {
+            if (message != null) {
                 item {
                     MessageBox(
-                        text = notice,
-                        color = AppColors.Success,
-                        background = AppColors.SuccessContainer,
+                        text = message!!,
+                        color = if (messageIsError) AppColors.Danger else AppColors.Success,
+                        background = if (messageIsError) AppColors.DangerContainer else AppColors.SuccessContainer,
                         actionLabel = "Đóng",
-                        onAction = onDismissNotice
+                        onAction = { message = null }
+                    )
+                }
+            }
+
+            if (adding) {
+                item {
+                    AppCard {
+                        Text(
+                            text = "➕ Chọn sinh viên cần thêm · đã chọn ${pending.size}",
+                            color = AppColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        StudentChecklist(
+                            students = candidates,
+                            selected = pending,
+                            onToggle = { uid ->
+                                pending = if (uid in pending) pending - uid else pending + uid
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        PrimaryButton(
+                            text = if (working) "⏳ Đang ghi danh..." else "✅ Ghi danh ${pending.size} sinh viên",
+                            onClick = {
+                                if (!working && pending.isNotEmpty()) {
+                                    working = true
+
+                                    ApiClient.enrollStudents(
+                                        token,
+                                        item.classId,
+                                        pending.toList()
+                                    ) { success, text ->
+                                        working = false
+                                        message = text
+                                        messageIsError = !success
+
+                                        if (success) {
+                                            adding = false
+                                            pending = emptySet()
+                                            load()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+
+                        TextButton(
+                            onClick = {
+                                adding = false
+                                pending = emptySet()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Huỷ", color = AppColors.TextSecondary)
+                        }
+                    }
+                }
+            } else {
+                item {
+                    PrimaryButton(
+                        text = "➕ Thêm sinh viên vào lớp",
+                        onClick = { adding = true }
                     )
                 }
             }
 
             item {
-                AppSearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = "Tìm theo mã lớp, tên lớp, môn, giảng viên"
+                Text(
+                    text = "👥 Sinh viên trong lớp (${students.size})",
+                    color = AppColors.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
             if (loading) {
                 item {
                     Text(
-                        text = "⏳ Đang tải danh sách lớp...",
+                        text = "⏳ Đang tải danh sách...",
                         color = AppColors.TextSecondary,
                         fontSize = 14.sp
                     )
                 }
             }
 
-            if (error != null) {
-                item {
-                    MessageBox(
-                        text = error,
-                        color = AppColors.Danger,
-                        background = AppColors.DangerContainer,
-                        actionLabel = "Thử lại",
-                        onAction = onRetry
-                    )
-                }
-            }
-
-            if (!loading && error == null && filtered.isEmpty()) {
+            if (!loading && students.isEmpty()) {
                 item {
                     Text(
-                        text = "Chưa có lớp học nào phù hợp.",
+                        text = "Lớp chưa có sinh viên nào.",
                         color = AppColors.TextSecondary,
                         fontSize = 14.sp
                     )
                 }
             }
 
-            items(filtered, key = { it.classId }) { row ->
-                ClassCard(item = row, onOpen = onOpen)
+            items(students, key = { it.studentUid }) { student ->
+                AppCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = student.fullName.ifBlank { student.studentUid },
+                                color = AppColors.TextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                text = listOf(student.studentId, student.email)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" · "),
+                                color = AppColors.TextSecondary,
+                                fontSize = 12.sp
+                            )
+
+                            if (!student.hasProfile) {
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                StatusBadge(
+                                    text = "Thiếu hồ sơ",
+                                    textColor = AppColors.Warning,
+                                    backgroundColor = AppColors.WarningContainer
+                                )
+                            }
+                        }
+
+                        TextButton(onClick = { removeTarget = student }) {
+                            Text("Gỡ", color = AppColors.Danger)
+                        }
+                    }
+                }
             }
         }
     }
@@ -641,259 +945,6 @@ private fun CreateClassPage(
 }
 
 @Composable
-private fun ClassDetailPage(
-    token: String,
-    item: AdminClassItem,
-    options: ClassOptions?,
-    onBack: () -> Unit
-) {
-    var students by remember { mutableStateOf<List<LecturerStudentItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var messageIsError by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var working by remember { mutableStateOf(false) }
-    var removeTarget by remember { mutableStateOf<LecturerStudentItem?>(null) }
-
-    fun load() {
-        loading = true
-
-        ApiClient.getAdminClassStudents(token, item.classId) { success, text, list ->
-            loading = false
-
-            if (success) {
-                students = list
-            } else {
-                message = text
-                messageIsError = true
-            }
-        }
-    }
-
-    LaunchedEffect(item.classId) {
-        load()
-    }
-
-    val enrolled = students.map { it.studentUid }.toSet()
-    val candidates = options?.students.orEmpty().filter { it.uid !in enrolled }
-
-    val target = removeTarget
-
-    if (target != null) {
-        AlertDialog(
-            onDismissRequest = { removeTarget = null },
-            title = { Text("Gỡ sinh viên khỏi lớp?") },
-            text = {
-                Text(
-                    "Gỡ ${target.fullName.ifBlank { target.studentUid }} khỏi lớp ${item.classId}? " +
-                            "Lịch sử điểm danh cũ vẫn được giữ lại."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        removeTarget = null
-
-                        ApiClient.removeEnrollment(
-                            token,
-                            item.classId,
-                            target.studentUid
-                        ) { success, text ->
-                            message = text
-                            messageIsError = !success
-
-                            if (success) {
-                                load()
-                            }
-                        }
-                    }
-                ) {
-                    Text("Gỡ", color = AppColors.Danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { removeTarget = null }) {
-                    Text("Huỷ")
-                }
-            }
-        )
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppColors.Background)
-    ) {
-        ScreenHeader(
-            title = item.className.ifBlank { item.classId },
-            subtitle = item.classId,
-            onBack = onBack
-        )
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                AppCard {
-                    InfoRow("📘 Môn học", item.courseName.ifBlank { item.courseId })
-                    InfoRow("👨‍🏫 Giảng viên", item.lecturerName.ifBlank { item.lecturerId })
-                    InfoRow("🗓️ Học kỳ", item.semester)
-                    InfoRow("📅 Số buổi học", "${item.sessionCount}")
-                }
-            }
-
-            if (message != null) {
-                item {
-                    MessageBox(
-                        text = message!!,
-                        color = if (messageIsError) AppColors.Danger else AppColors.Success,
-                        background = if (messageIsError) AppColors.DangerContainer else AppColors.SuccessContainer,
-                        actionLabel = "Đóng",
-                        onAction = { message = null }
-                    )
-                }
-            }
-
-            if (adding) {
-                item {
-                    AppCard {
-                        Text(
-                            text = "➕ Chọn sinh viên cần thêm · đã chọn ${pending.size}",
-                            color = AppColors.TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        StudentChecklist(
-                            students = candidates,
-                            selected = pending,
-                            onToggle = { uid ->
-                                pending = if (uid in pending) pending - uid else pending + uid
-                            }
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        PrimaryButton(
-                            text = if (working) "⏳ Đang ghi danh..." else "✅ Ghi danh ${pending.size} sinh viên",
-                            onClick = {
-                                if (!working && pending.isNotEmpty()) {
-                                    working = true
-
-                                    ApiClient.enrollStudents(
-                                        token,
-                                        item.classId,
-                                        pending.toList()
-                                    ) { success, text ->
-                                        working = false
-                                        message = text
-                                        messageIsError = !success
-
-                                        if (success) {
-                                            adding = false
-                                            pending = emptySet()
-                                            load()
-                                        }
-                                    }
-                                }
-                            }
-                        )
-
-                        TextButton(
-                            onClick = {
-                                adding = false
-                                pending = emptySet()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Huỷ", color = AppColors.TextSecondary)
-                        }
-                    }
-                }
-            } else {
-                item {
-                    PrimaryButton(
-                        text = "➕ Thêm sinh viên vào lớp",
-                        onClick = { adding = true }
-                    )
-                }
-            }
-
-            item {
-                Text(
-                    text = "👥 Sinh viên trong lớp (${students.size})",
-                    color = AppColors.TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            if (loading) {
-                item {
-                    Text(
-                        text = "⏳ Đang tải danh sách...",
-                        color = AppColors.TextSecondary,
-                        fontSize = 14.sp
-                    )
-                }
-            }
-
-            if (!loading && students.isEmpty()) {
-                item {
-                    Text(
-                        text = "Lớp chưa có sinh viên nào.",
-                        color = AppColors.TextSecondary,
-                        fontSize = 14.sp
-                    )
-                }
-            }
-
-            items(students, key = { it.studentUid }) { student ->
-                AppCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = student.fullName.ifBlank { student.studentUid },
-                                color = AppColors.TextPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-
-                            Text(
-                                text = listOf(student.studentId, student.email)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" · "),
-                                color = AppColors.TextSecondary,
-                                fontSize = 12.sp
-                            )
-
-                            if (!student.hasProfile) {
-                                Spacer(modifier = Modifier.height(4.dp))
-
-                                StatusBadge(
-                                    text = "Thiếu hồ sơ",
-                                    textColor = AppColors.Warning,
-                                    backgroundColor = AppColors.WarningContainer
-                                )
-                            }
-                        }
-
-                        TextButton(onClick = { removeTarget = student }) {
-                            Text("Gỡ", color = AppColors.Danger)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun StudentChecklist(
     students: List<ClassOptionStudent>,
     selected: Set<String>,
@@ -1121,4 +1172,176 @@ private fun MessageBox(
             }
         }
     }
+
+}
+
+@Composable
+private fun EditClassDialog(
+    token: String,
+    item: AdminClassItem,
+    options: ClassOptions,
+    onDismiss: () -> Unit,
+    onSaved: (String) -> Unit
+) {
+    var className by remember { mutableStateOf(item.className) }
+    var semester by remember { mutableStateOf(item.semester) }
+    var lecturerId by remember { mutableStateOf(item.lecturerId) }
+    var room by remember { mutableStateOf("") }
+    var isActive by remember { mutableStateOf(item.isActive) }
+    var submitting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun submit() {
+        val newName = className.trim()
+        val newSemester = semester.trim()
+        val newRoom = room.trim()
+
+        val problem = when {
+            newName.length < 2 -> "Tên lớp phải có ít nhất 2 ký tự."
+            newSemester.length < 3 -> "Học kỳ phải có ít nhất 3 ký tự."
+            else -> null
+        }
+
+        if (problem != null) {
+            error = problem
+            return
+        }
+
+        val nameChange = newName.takeIf { it != item.className }
+        val semesterChange = newSemester.takeIf { it != item.semester }
+        val lecturerChange = lecturerId.takeIf { it.isNotBlank() && it != item.lecturerId }
+        val roomChange = newRoom.takeIf { it.isNotEmpty() }
+        val activeChange = isActive.takeIf { it != item.isActive }
+
+        if (
+            nameChange == null &&
+            semesterChange == null &&
+            lecturerChange == null &&
+            roomChange == null &&
+            activeChange == null
+        ) {
+            error = "Chưa có thay đổi nào để lưu."
+            return
+        }
+
+        error = null
+        submitting = true
+
+        ApiClient.updateClass(
+            token = token,
+            classId = item.classId,
+            className = nameChange,
+            semester = semesterChange,
+            lecturerId = lecturerChange,
+            room = roomChange,
+            isActive = activeChange
+        ) { success, message, warnings ->
+            submitting = false
+
+            if (success) {
+                val extra = warnings.joinToString("") { "\n⚠️ $it" }
+                onSaved("✅ $message$extra")
+            } else {
+                error = message
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = {
+            if (!submitting) onDismiss()
+        },
+        containerColor = AppColors.Surface,
+        title = {
+            Text(
+                text = "Sửa lớp ${item.classId}",
+                color = AppColors.TextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FormField(
+                    label = "Tên lớp",
+                    value = className,
+                    onChange = { className = it }
+                )
+
+                FormField(
+                    label = "Học kỳ",
+                    value = semester,
+                    onChange = { semester = it }
+                )
+
+                PickerField(
+                    label = "Giảng viên",
+                    selectedKey = lecturerId,
+                    options = options.lecturers.map {
+                        val name = it.fullName.ifBlank { it.lecturerId }
+                        val tag = if (it.isSample) " · hồ sơ mẫu" else ""
+                        it.lecturerId to "$name (${it.lecturerId})$tag"
+                    },
+                    onSelect = { lecturerId = it }
+                )
+
+                FormField(
+                    label = "Phòng học mới",
+                    value = room,
+                    onChange = { room = it },
+                    placeholder = "Để trống nếu không đổi"
+                )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Lớp đang hoạt động",
+                        color = AppColors.TextPrimary,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Switch(
+                        checked = isActive,
+                        onCheckedChange = { isActive = it }
+                    )
+                }
+
+                Text(
+                    text = "Đổi giảng viên hoặc phòng học chỉ áp dụng cho các buổi chưa diễn ra.",
+                    color = AppColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+
+                if (error != null) {
+                    MessageBox(
+                        text = error!!,
+                        color = AppColors.Danger,
+                        background = AppColors.DangerContainer
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !submitting,
+                onClick = { submit() }
+            ) {
+                Text(
+                    text = if (submitting) "Đang lưu..." else "Lưu thay đổi",
+                    color = AppColors.Primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                enabled = !submitting,
+                onClick = onDismiss
+            ) {
+                Text("Huỷ", color = AppColors.TextSecondary)
+            }
+        }
+    )
 }
