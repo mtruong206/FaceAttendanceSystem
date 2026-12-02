@@ -1,9 +1,11 @@
 package com.example.campusfaceattendance.ui.student
 
 import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.ImageCapture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.campusfaceattendance.network.ApiClient
 import com.example.campusfaceattendance.network.StudentSessionItem
 import com.example.campusfaceattendance.ui.lecturer.LocationHelper
@@ -63,6 +66,21 @@ fun StudentCheckInScreen(
     var isBusy by remember { mutableStateOf(false) }
     var pendingSessionId by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf("") }
+    var faceEnrolled by remember { mutableStateOf<Boolean?>(null) }
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .build()
+    }
 
     fun load() {
         isLoading = true
@@ -77,35 +95,60 @@ fun StudentCheckInScreen(
                 errorMessage = message
             }
         }
+
+        ApiClient.getFaceStatus(token) { success, _, result ->
+            if (success && result != null) {
+                faceEnrolled = result.enrolled
+            }
+        }
     }
 
     fun startCheckIn(sessionId: String) {
         isBusy = true
 
-        LocationHelper.getCurrentLocation(context) { location, locationMessage ->
-            if (location == null) {
+        captureFaceImage(context, imageCapture) { encoded ->
+            if (encoded == null) {
                 isBusy = false
-                notice = locationMessage
-                return@getCurrentLocation
+                notice = "Không chụp được ảnh khuôn mặt. Hãy thử lại."
+                return@captureFaceImage
             }
 
-            val accuracy = if (location.hasAccuracy()) {
-                location.accuracy.toDouble()
-            } else {
-                100000.0
-            }
+            LocationHelper.getCurrentLocation(context) { location, locationMessage ->
+                if (location == null) {
+                    isBusy = false
+                    notice = locationMessage
+                    return@getCurrentLocation
+                }
 
-            ApiClient.checkIn(
-                token = token,
-                sessionId = sessionId,
-                latitude = location.latitude,
-                longitude = location.longitude,
-                accuracyMeters = accuracy
-            ) { _, result ->
-                isBusy = false
-                notice = result
-                load()
+                val accuracy = if (location.hasAccuracy()) {
+                    location.accuracy.toDouble()
+                } else {
+                    100000.0
+                }
+
+                ApiClient.checkIn(
+                    token = token,
+                    sessionId = sessionId,
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    accuracyMeters = accuracy,
+                    faceImage = encoded
+                ) { _, result ->
+                    isBusy = false
+                    notice = result
+                    load()
+                }
             }
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPermission = granted
+
+        if (!granted) {
+            notice = "Cần cấp quyền Máy ảnh để điểm danh bằng khuôn mặt. Nếu hộp thoại xin quyền không hiện, hãy vào Cài đặt > Ứng dụng > ứng dụng này > Quyền > Máy ảnh và chọn Cho phép."
         }
     }
 
@@ -141,6 +184,12 @@ fun StudentCheckInScreen(
         it.windowState != "ended" && !it.canCheckIn && it.attendanceStatus == null
     }
 
+    LaunchedEffect(selected?.sessionId, faceEnrolled) {
+        if (selected != null && faceEnrolled == true && !hasCameraPermission) {
+            cameraLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -148,7 +197,7 @@ fun StudentCheckInScreen(
     ) {
         StudentHeader(
             title = "Điểm danh",
-            subtitle = "Điểm danh bằng vị trí khi giảng viên đã mở buổi học",
+            subtitle = "Điểm danh bằng khuôn mặt và vị trí khi giảng viên đã mở buổi học",
             onBack = onBack,
             onRefresh = { load() }
         )
@@ -278,16 +327,65 @@ fun StudentCheckInScreen(
                         }
                     }
 
-                    LocationFrame(active = true)
+                    if (faceEnrolled == true && hasCameraPermission) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(240.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFE2E8F0))
+                                    .border(3.dp, StudentBlue, CircleShape)
+                            ) {
+                                FaceCameraPreview(
+                                    imageCapture = imageCapture,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    } else {
+                        LocationFrame(active = faceEnrolled == true)
+                    }
 
-                    Text(
-                        text = "Bạn cần đang ở trong khuôn viên trường",
-                        color = Color(0xFF26354A),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    when (faceEnrolled) {
+                        true -> {
+                            Text(
+                                text = "Nhìn thẳng vào camera rồi bấm điểm danh",
+                                color = Color(0xFF26354A),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        false -> {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7E6))
+                            ) {
+                                Text(
+                                    text = "Bạn chưa đăng ký khuôn mặt. Hãy quay lại màn hình chính, chọn Đăng ký khuôn mặt trước khi điểm danh.",
+                                    color = Color(0xFF7A4B00),
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+
+                        null -> {
+                            Text(
+                                text = "Đang kiểm tra hồ sơ khuôn mặt. Nếu không thấy thay đổi, bấm nút làm mới ở góc phải trên.",
+                                color = Color.Gray,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -299,16 +397,17 @@ fun StudentCheckInScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Để định vị chính xác",
+                                text = "Để điểm danh thành công",
                                 color = Color(0xFF26354A),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
 
                             listOf(
+                                "Bạn cần đang ở trong khuôn viên trường",
                                 "Bật GPS và cho phép quyền Vị trí chính xác",
-                                "Ra nơi thoáng, tránh trong phòng kín hoặc tầng hầm",
-                                "Nhận diện khuôn mặt sẽ được bổ sung ở phiên bản sau"
+                                "Nhìn thẳng vào camera, chỉ một người trong khung hình",
+                                "Ánh sáng đều, không đeo khẩu trang hoặc kính râm"
                             ).forEach { tip ->
                                 Text(
                                     text = "• $tip",
@@ -321,7 +420,9 @@ fun StudentCheckInScreen(
 
                     Button(
                         onClick = {
-                            if (LocationHelper.hasPermission(context)) {
+                            if (!hasCameraPermission) {
+                                cameraLauncher.launch(Manifest.permission.CAMERA)
+                            } else if (LocationHelper.hasPermission(context)) {
                                 startCheckIn(selected.sessionId)
                             } else {
                                 pendingSessionId = selected.sessionId
@@ -333,7 +434,7 @@ fun StudentCheckInScreen(
                                 )
                             }
                         },
-                        enabled = !isBusy,
+                        enabled = !isBusy && faceEnrolled == true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
@@ -341,7 +442,7 @@ fun StudentCheckInScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = StudentBlue)
                     ) {
                         Text(
-                            text = if (isBusy) "Đang xác định vị trí..." else "Điểm danh ngay",
+                            text = if (isBusy) "Đang xử lý..." else "Chụp và điểm danh",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold
                         )

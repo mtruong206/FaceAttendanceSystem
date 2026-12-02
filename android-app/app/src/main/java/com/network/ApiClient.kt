@@ -189,6 +189,28 @@ data class CreateClassData(
     val studentUids: List<String>
 )
 
+data class FaceStatusResult(
+    val enrolled: Boolean,
+    val status: String,
+    val photoCount: Int
+)
+
+data class IncidentReportItem(
+    val reportId: String,
+    val incidentType: String,
+    val incidentTypeLabel: String,
+    val title: String,
+    val description: String,
+    val severity: String,
+    val severityLabel: String,
+    val status: String,
+    val statusLabel: String,
+    val classId: String?,
+    val sessionId: String?,
+    val occurredAt: String?,
+    val createdAt: String?
+)
+
 object ApiClient {
 
     private const val TAG = "API_CLIENT"
@@ -243,7 +265,7 @@ object ApiClient {
 
                 connection.requestMethod = method
                 connection.connectTimeout = 15000
-                connection.readTimeout = 15000
+                connection.readTimeout = 40000
                 connection.doInput = true
 
                 connection.setRequestProperty(
@@ -980,17 +1002,66 @@ object ApiClient {
         latitude: Double,
         longitude: Double,
         accuracyMeters: Double,
+        faceImage: String? = null,
         onResult: (Boolean, String) -> Unit
     ) {
         val body = JSONObject().apply {
             put("latitude", latitude)
             put("longitude", longitude)
             put("accuracyMeters", accuracyMeters)
+
+            if (!faceImage.isNullOrBlank()) {
+                put("faceImage", faceImage)
+            }
         }
 
         executeRequest(
             token = token,
             endpoint = "/student/sessions/$sessionId/check-in",
+            method = "POST",
+            body = body
+        ) { success, _, message ->
+            onResult(success, message)
+        }
+    }
+
+    fun getFaceStatus(
+        token: String,
+        onResult: (Boolean, String, FaceStatusResult?) -> Unit
+    ) {
+        executeRequest(
+            token = token,
+            endpoint = "/student/face/status"
+        ) { success, json, message ->
+            if (!success || json == null) {
+                onResult(false, message, null)
+                return@executeRequest
+            }
+
+            onResult(
+                true,
+                message,
+                FaceStatusResult(
+                    enrolled = json.optBoolean("enrolled"),
+                    status = json.optString("status"),
+                    photoCount = json.optInt("photoCount")
+                )
+            )
+        }
+    }
+
+    fun enrollFace(
+        token: String,
+        images: List<String>,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        val body = JSONObject().apply {
+            put("images", JSONArray(images))
+        }
+
+        executeRequest(
+            token = token,
+            endpoint = "/student/face/enroll",
             method = "POST",
             body = body
         ) { success, _, message ->
@@ -1267,4 +1338,97 @@ object ApiClient {
             onResult(success, message, warnings)
         }
     }
+
+    private fun parseIncident(row: JSONObject): IncidentReportItem {
+        fun text(name: String): String? {
+            val value = row.optString(name)
+            return value.takeIf { it.isNotBlank() && it != "null" }
+        }
+
+        return IncidentReportItem(
+            reportId = row.optString("reportId"),
+            incidentType = row.optString("incidentType"),
+            incidentTypeLabel = row.optString("incidentTypeLabel"),
+            title = row.optString("title"),
+            description = row.optString("description"),
+            severity = row.optString("severity"),
+            severityLabel = row.optString("severityLabel"),
+            status = row.optString("status"),
+            statusLabel = row.optString("statusLabel"),
+            classId = text("classId"),
+            sessionId = text("sessionId"),
+            occurredAt = text("occurredAt"),
+            createdAt = text("createdAt")
+        )
+    }
+
+    fun createIncident(
+        token: String,
+        incidentType: String,
+        title: String,
+        description: String,
+        occurredAt: String?,
+        sessionId: String?,
+        onResult: (Boolean, String, IncidentReportItem?) -> Unit
+    ) {
+        val body = JSONObject().apply {
+            put("incidentType", incidentType)
+            put("title", title)
+            put("description", description)
+
+            if (!occurredAt.isNullOrBlank()) {
+                put("occurredAt", occurredAt)
+            }
+
+            if (!sessionId.isNullOrBlank()) {
+                put("sessionId", sessionId)
+            }
+        }
+
+        executeRequest(
+            token = token,
+            endpoint = "/incidents",
+            method = "POST",
+            body = body
+        ) { success, json, message ->
+            if (!success || json == null) {
+                onResult(false, message, null)
+                return@executeRequest
+            }
+
+            try {
+                onResult(true, message, parseIncident(json))
+            } catch (e: Exception) {
+                Log.e(TAG, "PARSE INCIDENT FAILED", e)
+                onResult(false, "Không thể đọc kết quả báo cáo.", null)
+            }
+        }
+    }
+
+    fun getMyIncidents(
+        token: String,
+        onResult: (Boolean, String, List<IncidentReportItem>) -> Unit
+    ) {
+        executeRequest(
+            token = token,
+            endpoint = "/incidents/mine"
+        ) { success, json, message ->
+            if (!success || json == null) {
+                onResult(false, message, emptyList())
+                return@executeRequest
+            }
+
+            try {
+                val items = parseArray(json.optJSONArray("reports")) { row ->
+                    parseIncident(row)
+                }
+
+                onResult(true, message, items)
+            } catch (e: Exception) {
+                Log.e(TAG, "PARSE MY INCIDENTS FAILED", e)
+                onResult(false, "Không thể đọc danh sách báo cáo.", emptyList())
+            }
+        }
+    }
+
 }

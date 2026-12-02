@@ -8,6 +8,7 @@ from google.cloud import firestore
 
 from app.auth import get_current_student
 from app.firebase import db
+from app.routers.face import verify_student_face
 from app.routers.lecturer import distance_meters, get_window_state, to_iso
 from app.schemas.student import CheckInRequest
 
@@ -270,10 +271,26 @@ def check_in(
                 detail="Đã quá giờ điểm danh của buổi học này."
             )
 
+        if request.isMockLocation:
+            raise HTTPException(
+                status_code=403,
+                detail="Phát hiện ứng dụng giả lập vị trí. Hãy tắt vị trí giả để điểm danh."
+            )
+
         distance = None
 
         if session.get("requiresStudentOnCampus", True):
             distance = verify_on_campus(session, request)
+
+        face_score = None
+
+        if request.faceImage:
+            face_score = verify_student_face(student["uid"], request.faceImage)
+        elif session.get("requiresFace", False):
+            raise HTTPException(
+                status_code=400,
+                detail="Buổi học này yêu cầu xác thực khuôn mặt."
+            )
 
         late_after = session.get("lateAfter")
         status = "present"
@@ -294,14 +311,17 @@ def check_in(
                 "studentUid": student["uid"],
                 "status": status,
                 "lateMinutes": late_minutes,
-                "method": "gps",
+                "method": "face" if face_score is not None else "gps",
                 "mode": session.get("mode", ""),
-                "verified": False,
+                "verified": face_score is not None,
                 "locationVerified": distance is not None,
                 "distanceMeters": (
                     round(distance, 1) if distance is not None else None
                 ),
                 "accuracyMeters": request.accuracyMeters,
+                "faceScore": (
+                    round(face_score, 3) if face_score is not None else None
+                ),
                 "checkedInAt": now,
                 "createdAt": now,
                 "sessionStartAt": session.get("startAt"),

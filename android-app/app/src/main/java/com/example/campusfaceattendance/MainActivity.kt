@@ -32,6 +32,9 @@ import com.example.campusfaceattendance.ui.student.StudentCheckInScreen
 import com.example.campusfaceattendance.ui.student.StudentHistoryScreen
 import com.example.campusfaceattendance.ui.student.StudentScheduleScreen
 import com.example.campusfaceattendance.ui.student.StudentStatsScreen
+import com.example.campusfaceattendance.ui.student.FaceEnrollScreen
+import com.example.campusfaceattendance.ui.incident.IncidentReportScreen
+import com.example.campusfaceattendance.ui.incident.IncidentListScreen
 
 private val Background = Color(0xFFF4F6FB)
 
@@ -144,6 +147,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        currentScreen == "faceEnroll" && currentToken != null -> {
+                            FaceEnrollScreen(
+                                token = currentToken!!,
+                                onBack = { currentScreen = "dashboard" }
+                            )
+                        }
+
                         currentScreen == "studentCheckIn" && currentToken != null -> {
                             StudentCheckInScreen(
                                 token = currentToken!!,
@@ -151,6 +161,20 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        currentScreen == "incidentReport" && currentToken != null -> {
+                            IncidentReportScreen(
+                                token = currentToken!!,
+                                onBack = { currentScreen = "dashboard" },
+                                onViewReports = { currentScreen = "incidentList" }
+                            )
+                        }
+
+                        currentScreen == "incidentList" && currentToken != null -> {
+                            IncidentListScreen(
+                                token = currentToken!!,
+                                onBack = { currentScreen = "dashboard" }
+                            )
+                        }
                         currentScreen == "registrationList" && currentToken != null -> {
                             RegistrationCodeListScreen(
                                 token = currentToken!!,
@@ -206,6 +230,7 @@ class MainActivity : ComponentActivity() {
                                         "Lịch học của tôi" -> currentScreen = "studentSchedule"
                                         "Lịch sử điểm danh" -> currentScreen = "studentHistory"
                                         "Điểm danh" -> currentScreen = "studentCheckIn"
+                                        "Đăng ký khuôn mặt" -> currentScreen = "faceEnroll"
                                         "Thống kê chuyên cần" -> {
                                             if (currentProfile?.role == "student") {
                                                 currentScreen = "studentStats"
@@ -214,6 +239,7 @@ class MainActivity : ComponentActivity() {
                                                 currentScreen = "lecturerClasses"
                                             }
                                         }
+                                        "Báo cáo sự cố" -> currentScreen = "incidentReport"
                                         "Đổi mật khẩu" -> currentScreen = "changePassword"
                                         "Lớp học phụ trách" -> {
                                             lecturerTab = 0

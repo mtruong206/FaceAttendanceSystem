@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AssignmentTurnedIn
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Class
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -69,7 +71,8 @@ fun DashboardScreen(
     val roleFeatures = when (profile.role) {
         "student" -> listOf(
             "Lịch học của tôi",
-            "Điểm danh khuôn mặt",
+            "Điểm danh",
+            "Đăng ký khuôn mặt",
             "Lịch sử điểm danh",
             "Thống kê chuyên cần"
         )
@@ -93,10 +96,11 @@ fun DashboardScreen(
         else -> emptyList()
     }
 
-    val features = if (roleFeatures.isEmpty()) {
-        roleFeatures
-    } else {
-        roleFeatures + "Đổi mật khẩu"
+    val features = when {
+        roleFeatures.isEmpty() -> roleFeatures
+        profile.role == "student" || profile.role == "lecturer" ->
+            roleFeatures + "Báo cáo sự cố" + "Đổi mật khẩu"
+        else -> roleFeatures + "Đổi mật khẩu"
     }
 
     Column(
@@ -259,12 +263,14 @@ private fun getFeatureIcon(feature: String): ImageVector {
         "Quản lý điểm danh" -> Icons.Default.AssignmentTurnedIn
         "Lịch học của tôi" -> Icons.Default.CalendarMonth
         "Điểm danh" -> Icons.Default.LocationOn
+        "Đăng ký khuôn mặt" -> Icons.Default.Face
         "Lịch sử điểm danh" -> Icons.Default.History
         "Thống kê chuyên cần" -> Icons.Default.QueryStats
         "Lớp học phụ trách" -> Icons.Default.School
         "Tạo phiên điểm danh" -> Icons.Default.AssignmentTurnedIn
         "Danh sách sinh viên" -> Icons.Default.Groups
         "Đổi mật khẩu" -> Icons.Default.Lock
+        "Báo cáo sự cố" -> Icons.Default.ReportProblem
         else -> Icons.Default.AccountBalance
     }
 }
