@@ -35,6 +35,7 @@ import com.example.campusfaceattendance.ui.student.StudentStatsScreen
 import com.example.campusfaceattendance.ui.student.FaceEnrollScreen
 import com.example.campusfaceattendance.ui.incident.IncidentReportScreen
 import com.example.campusfaceattendance.ui.incident.IncidentListScreen
+import com.example.campusfaceattendance.ui.incident.AdminIncidentsScreen
 
 private val Background = Color(0xFFF4F6FB)
 
@@ -175,6 +176,13 @@ class MainActivity : ComponentActivity() {
                                 onBack = { currentScreen = "dashboard" }
                             )
                         }
+
+                        currentScreen == "adminIncidents" && currentToken != null -> {
+                            AdminIncidentsScreen(
+                                token = currentToken!!,
+                                onBack = { currentScreen = "dashboard" }
+                            )
+                        }
                         currentScreen == "registrationList" && currentToken != null -> {
                             RegistrationCodeListScreen(
                                 token = currentToken!!,
@@ -227,6 +235,7 @@ class MainActivity : ComponentActivity() {
                                         "Quản lý môn học" -> currentScreen = "courses"
                                         "Quản lý lớp học" -> currentScreen = "classes"
                                         "Quản lý điểm danh" -> currentScreen = "attendance"
+                                        "Quản lý báo cáo sự cố" -> currentScreen = "adminIncidents"
                                         "Lịch học của tôi" -> currentScreen = "studentSchedule"
                                         "Lịch sử điểm danh" -> currentScreen = "studentHistory"
                                         "Điểm danh" -> currentScreen = "studentCheckIn"

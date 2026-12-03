@@ -208,7 +208,20 @@ data class IncidentReportItem(
     val classId: String?,
     val sessionId: String?,
     val occurredAt: String?,
-    val createdAt: String?
+    val createdAt: String?,
+    val adminNote: String? = null,
+    val handledByName: String? = null,
+    val reporterName: String? = null,
+    val reporterCode: String? = null,
+    val reporterRole: String? = null
+)
+
+data class AdminIncidentList(
+    val total: Int,
+    val receivedCount: Int,
+    val processingCount: Int,
+    val resolvedCount: Int,
+    val reports: List<IncidentReportItem>
 )
 
 object ApiClient {
@@ -1358,7 +1371,12 @@ object ApiClient {
             classId = text("classId"),
             sessionId = text("sessionId"),
             occurredAt = text("occurredAt"),
-            createdAt = text("createdAt")
+            createdAt = text("createdAt"),
+            adminNote = text("adminNote"),
+            handledByName = text("handledByName"),
+            reporterName = text("reporterName"),
+            reporterCode = text("reporterCode"),
+            reporterRole = text("reporterRole")
         )
     }
 
@@ -1431,4 +1449,79 @@ object ApiClient {
         }
     }
 
+    fun getAdminIncidents(
+        token: String,
+        status: String?,
+        onResult: (Boolean, String, AdminIncidentList?) -> Unit
+    ) {
+        val endpoint = if (status.isNullOrBlank()) {
+            "/admin/incidents"
+        } else {
+            "/admin/incidents?status=$status"
+        }
+
+        executeRequest(
+            token = token,
+            endpoint = endpoint
+        ) { success, json, message ->
+            if (!success || json == null) {
+                onResult(false, message, null)
+                return@executeRequest
+            }
+
+            try {
+                val counts = json.optJSONObject("counts")
+                val items = parseArray(json.optJSONArray("reports")) { row ->
+                    parseIncident(row)
+                }
+
+                onResult(
+                    true,
+                    message,
+                    AdminIncidentList(
+                        total = json.optInt("total"),
+                        receivedCount = counts?.optInt("received") ?: 0,
+                        processingCount = counts?.optInt("processing") ?: 0,
+                        resolvedCount = counts?.optInt("resolved") ?: 0,
+                        reports = items
+                    )
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "PARSE ADMIN INCIDENTS FAILED", e)
+                onResult(false, "Không thể đọc danh sách báo cáo.", null)
+            }
+        }
+    }
+
+    fun updateAdminIncident(
+        token: String,
+        reportId: String,
+        status: String,
+        adminNote: String,
+        onResult: (Boolean, String, IncidentReportItem?) -> Unit
+    ) {
+        val body = JSONObject().apply {
+            put("status", status)
+            put("adminNote", adminNote)
+        }
+
+        executeRequest(
+            token = token,
+            endpoint = "/admin/incidents/$reportId",
+            method = "PUT",
+            body = body
+        ) { success, json, message ->
+            if (!success || json == null) {
+                onResult(false, message, null)
+                return@executeRequest
+            }
+
+            try {
+                onResult(true, message, parseIncident(json))
+            } catch (e: Exception) {
+                Log.e(TAG, "PARSE ADMIN UPDATE FAILED", e)
+                onResult(false, "Không thể đọc kết quả cập nhật.", null)
+            }
+        }
+    }
 }

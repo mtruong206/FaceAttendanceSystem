@@ -349,6 +349,35 @@ private fun IncidentDetail(
                     }
                 }
             }
+
+            if (report.adminNote != null) {
+                AppCard {
+                    Text(
+                        text = "Phản hồi từ bộ phận hỗ trợ",
+                        color = AppColors.TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = report.adminNote,
+                        color = AppColors.TextPrimary,
+                        fontSize = 14.sp
+                    )
+
+                    if (report.handledByName != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Text(
+                            text = "Xử lý bởi ${report.handledByName}",
+                            color = AppColors.TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
         }
     }
 }

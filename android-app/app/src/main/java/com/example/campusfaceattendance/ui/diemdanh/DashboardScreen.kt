@@ -90,7 +90,8 @@ fun DashboardScreen(
             "Quản lý mã đăng ký",
             "Quản lý lớp học",
             "Quản lý môn học",
-            "Quản lý điểm danh"
+            "Quản lý điểm danh",
+            "Quản lý báo cáo sự cố"
         )
 
         else -> emptyList()
@@ -261,6 +262,7 @@ private fun getFeatureIcon(feature: String): ImageVector {
         "Quản lý lớp học" -> Icons.Default.Class
         "Quản lý môn học" -> Icons.Default.MenuBook
         "Quản lý điểm danh" -> Icons.Default.AssignmentTurnedIn
+        "Quản lý báo cáo sự cố" -> Icons.Default.ReportProblem
         "Lịch học của tôi" -> Icons.Default.CalendarMonth
         "Điểm danh" -> Icons.Default.LocationOn
         "Đăng ký khuôn mặt" -> Icons.Default.Face
