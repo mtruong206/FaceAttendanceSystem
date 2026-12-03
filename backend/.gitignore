@@ -13,3 +13,9 @@ __pycache__/
 
 # Pytest cache
 .pytest_cache/
+
+# One-off local scripts
+face_debug.py
+face_matrix.py
+face_scan.py
+patch_face_checkin.py
