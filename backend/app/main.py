@@ -19,12 +19,12 @@ app = FastAPI(
 
 app.include_router(admin_router)
 app.include_router(admin_classes_router)
+app.include_router(admin_incidents_router)
 app.include_router(auth_router)
 app.include_router(lecturer_router)
 app.include_router(student_router)
 app.include_router(face_router)
 app.include_router(incidents_router)
-app.include_router(admin_incidents_router)
 
 
 @app.get("/")
