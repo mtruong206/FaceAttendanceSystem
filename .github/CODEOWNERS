@@ -1,30 +1,43 @@
 * @truongtm1712-ux
 
-/android-app/app/src/main/java/com/example/campusfaceattendance/ui/student/ @truongtm1712-ux
+/android-app/app/src/main/java/com/example/campusfaceattendance/MainActivity.kt @truongtm1712-ux
+/android-app/app/src/main/java/com/example/campusfaceattendance/auth/ @truongtm1712-ux
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/account/ @truongtm1712-ux
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/registration/ @truongtm1712-ux
+/android-app/app/src/main/java/com/network/ @truongtm1712-ux
+/backend/app/auth.py @truongtm1712-ux
+/backend/app/routers/auth.py @truongtm1712-ux
+/backend/app/routers/admin.py @truongtm1712-ux
+/backend/app/schemas/account.py @truongtm1712-ux
+/backend/app/schemas/password.py @truongtm1712-ux
+/backend/app/schemas/registration.py @truongtm1712-ux
+
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/lecturer/ @mtruong206
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/theme/ @mtruong206
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/diemdanh/ @mtruong206
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/course/ @mtruong206
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/attendance/ @mtruong206
+/backend/app/routers/lecturer.py @mtruong206
+/backend/app/schemas/lecturer.py @mtruong206
+
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/student/ @vynnh6012-ship-it
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/classroom/ @vynnh6012-ship-it
+/backend/app/routers/student.py @vynnh6012-ship-it @truongtm1712-ux
+/backend/app/schemas/student.py @vynnh6012-ship-it
+/backend/app/routers/admin_classes.py @vynnh6012-ship-it
+/backend/app/schemas/admin_class.py @vynnh6012-ship-it
+/backend/app/admin_class.py @vynnh6012-ship-it
+
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/student/StudentCheckInScreen.kt @vynnh6012-ship-it @truongtm1712-ux
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/student/FaceCamera.kt @truongtm1712-ux
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/student/FaceEnrollScreen.kt @truongtm1712-ux
+/android-app/app/src/main/java/com/example/campusfaceattendance/ui/student/FaceLivenessDetector.kt @truongtm1712-ux
 /android-app/app/src/main/assets/ @truongtm1712-ux
 /backend/app/face_engine.py @truongtm1712-ux
+/backend/app/liveness_engine.py @truongtm1712-ux
 /backend/app/face_models/ @truongtm1712-ux
 /backend/app/routers/face.py @truongtm1712-ux
-/backend/app/routers/student.py @truongtm1712-ux
 /backend/app/schemas/face.py @truongtm1712-ux
-/backend/app/schemas/student.py @truongtm1712-ux
-
-/android-app/app/src/main/java/com/example/campusfaceattendance/auth/ @mtruong206
-/android-app/app/src/main/java/com/example/campusfaceattendance/ui/account/ @mtruong206
-/android-app/app/src/main/java/com/example/campusfaceattendance/ui/classroom/ @mtruong206
-/android-app/app/src/main/java/com/example/campusfaceattendance/ui/course/ @mtruong206
-/android-app/app/src/main/java/com/example/campusfaceattendance/ui/lecturer/ @mtruong206
-/android-app/app/src/main/java/com/example/campusfaceattendance/ui/attendance/ @mtruong206
-/android-app/app/src/main/java/com/example/campusfaceattendance/ui/registration/ @mtruong206
-/backend/app/routers/admin.py @mtruong206
-/backend/app/routers/admin_classes.py @mtruong206
-/backend/app/routers/lecturer.py @mtruong206
-/backend/app/routers/auth.py @mtruong206
-/backend/app/schemas/account.py @mtruong206
-/backend/app/schemas/admin_class.py @mtruong206
-/backend/app/schemas/lecturer.py @mtruong206
-/backend/app/schemas/password.py @mtruong206
-/backend/app/schemas/registration.py @mtruong206
 
 /android-app/app/src/main/java/com/example/campusfaceattendance/ui/incident/ @vynnh6012-ship-it
 /android-app/app/src/main/res/ @vynnh6012-ship-it
